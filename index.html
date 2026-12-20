@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#2563eb">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https:; img-src 'self' data:; style-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+  <title>Text Share</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>Text Share</h1>
+    <span id="status" class="status" hidden></span>
+  </header>
+
+  <main>
+    <!-- Not paired yet -->
+    <section id="view-setup" hidden>
+      <p class="lead">Send copied text from your phone to your computer, end-to-end encrypted.</p>
+      <div class="card">
+        <h2>On your computer</h2>
+        <p>Open this page on your computer and press the button. A QR code appears.</p>
+        <button id="btn-start-pair" class="primary">Show pairing QR code</button>
+      </div>
+      <div class="card">
+        <h2>On your phone</h2>
+        <p>Point your phone's camera at the QR code on your computer and open the link. Then tap <b>Install</b> / <b>Add to Home screen</b> so Text Share shows up in the Share menu.</p>
+        <details>
+          <summary>Can't scan? Paste the pairing code</summary>
+          <form id="form-code" class="row">
+            <input id="input-code" autocomplete="off" spellcheck="false" placeholder="Pairing code">
+            <button type="submit">Pair</button>
+          </form>
+        </details>
+      </div>
+    </section>
+
+    <!-- Showing the QR -->
+    <section id="view-qr" hidden>
+      <div class="card center">
+        <h2>Scan with your phone</h2>
+        <div id="qr" class="qr"></div>
+        <p class="muted">Anyone who scans this can read what you send, so only show it to your own devices.</p>
+        <details>
+          <summary>Show pairing code as text</summary>
+          <code id="code-text" class="code"></code>
+        </details>
+        <p id="qr-wait" class="muted">Waiting for your phone…</p>
+        <button id="btn-qr-done" class="primary">Done</button>
+      </div>
+    </section>
+
+    <!-- Paired -->
+    <section id="view-main" hidden>
+      <div id="install-hint" class="card hint" hidden>
+        <p>Install Text Share to get it in your phone's Share menu.</p>
+        <button id="btn-install" class="primary">Install</button>
+      </div>
+      <div id="notify-hint" class="card hint" hidden>
+        <p>Get a notification when text arrives while this window is in the background.</p>
+        <button id="btn-notify">Turn on notifications</button>
+      </div>
+
+      <form id="form-send" class="card">
+        <label for="input-text">Send text</label>
+        <textarea id="input-text" rows="4" placeholder="Type or paste text…"></textarea>
+        <div class="row end">
+          <button type="button" id="btn-paste">Paste</button>
+          <button type="submit" class="primary" id="btn-send">Send</button>
+        </div>
+        <p id="send-result" class="muted" aria-live="polite"></p>
+      </form>
+
+      <h2 class="list-title">History</h2>
+      <ul id="history" class="history"></ul>
+      <p id="history-empty" class="muted">Nothing yet. Share text from your phone and it shows up here.</p>
+
+      <details class="card settings">
+        <summary>Settings</summary>
+        <label for="input-name">This device's name</label>
+        <input id="input-name" maxlength="40">
+        <label class="check"><input type="checkbox" id="input-autocopy"> Copy incoming text to clipboard automatically</label>
+        <div class="row">
+          <button id="btn-show-qr" type="button">Pair another device</button>
+          <button id="btn-clear" type="button">Clear history</button>
+          <button id="btn-unpair" type="button" class="danger">Unpair this device</button>
+        </div>
+        <label for="input-relay">Relay server (advanced)</label>
+        <input id="input-relay" placeholder="https://ntfy.sh" spellcheck="false">
+        <p class="muted small">Messages are encrypted on this device before they reach the relay. The relay only sees scrambled data.</p>
+      </details>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" hidden></div>
+  <script src="qrcode.js"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
