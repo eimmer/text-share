@@ -1,81 +1,92 @@
-// Relay transport over ntfy (https://ntfy.sh by default, free, no account).
-// It works across networks (Wi-Fi, cellular, different houses). The relay only sees ciphertext.
-// ntfy keeps messages for ~12 hours, so a computer that was closed catches up when reopened.
+// Relay transport over free public MQTT brokers (no account needed).
+// Works across networks (Wi-Fi, cellular, different houses). Brokers only ever see ciphertext on a
+// random-looking topic. We connect to two independent brokers at once and send through both, so
+// one being down doesn't stop delivery; receivers drop the duplicate copy.
+//
+// Catch-up when a device was closed: each device keeps a persistent MQTT session (QoS 1), so brokers queue messages for it, and the latest message is also kept as "retained".
+import mqtt from './vendor/mqtt.esm.js';
 
-export const DEFAULT_RELAY = 'https://ntfy.sh';
+export const DEFAULT_BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'];
+
+const SEND_WAIT_MS = 8000;
 
 export class Relay {
-  constructor({ base, topic, since, onPayload, onStatus }) {
-    this.base = base.replace(/\/+$/, '');
-    this.topic = topic;
-    this.since = since || '1h';
+  constructor({ brokers, topic, clientId, onPayload, onStatus }) {
+    this.brokers = brokers && brokers.length ? brokers : DEFAULT_BROKERS;
+    this.topic = 'textshare/' + topic;
+    this.clientId = clientId;
     this.onPayload = onPayload;
     this.onStatus = onStatus || (() => {});
-    this.es = null;
-    this.retry = 1000;
-    this.stopped = false;
+    this.clients = [];
   }
 
   start() {
-    this.stopped = false;
-    this.connect();
+    this.stop();
+    this.onStatus('connecting');
+    this.clients = this.brokers.map((url) => {
+      const c = mqtt.connect(url, {
+        clientId: this.clientId,
+        clean: false,
+        protocolVersion: 4, // MQTT 3.1.1: supported everywhere; brokers keep the session for us
+        keepalive: 30,
+        reconnectPeriod: 4000,
+        connectTimeout: 10000,
+      });
+      c.on('connect', () => {
+        c.subscribe(this.topic, { qos: 1 });
+        this.updateStatus();
+      });
+      c.on('close', () => this.updateStatus());
+      c.on('offline', () => this.updateStatus());
+      c.on('error', () => {}); // reconnect handles it
+      c.on('message', (_topic, buf) => {
+        if (buf.length) this.onPayload(new TextDecoder().decode(buf));
+      });
+      return c;
+    });
   }
 
-  connect() {
-    if (this.stopped) return;
-    this.onStatus('connecting');
-    const url = `${this.base}/${encodeURIComponent(this.topic)}/sse?since=${encodeURIComponent(this.since)}`;
-    const es = new EventSource(url);
-    this.es = es;
-    es.onopen = () => {
-      this.retry = 1000;
-      this.onStatus('online');
-    };
-    es.onmessage = (ev) => {
-      let m;
-      try {
-        m = JSON.parse(ev.data);
-      } catch {
-        return;
-      }
-      if (m.event !== 'message' || typeof m.message !== 'string') return;
-      this.since = m.id; // resume from here after a reconnect
-      this.onPayload(m.message, m.id);
-    };
-    es.onerror = () => {
-      // Reconnect ourselves so the "since" cursor is current and we don't replay old messages.
-      es.close();
-      if (this.stopped) return;
-      this.onStatus('offline');
-      setTimeout(() => this.connect(), this.retry);
-      this.retry = Math.min(this.retry * 2, 30000);
-    };
+  updateStatus() {
+    this.onStatus(this.clients.some((c) => c.connected) ? 'online' : 'offline');
   }
 
   /** Reconnect now (e.g. when the page becomes visible or the network comes back). */
   kick() {
-    if (this.stopped) return;
-    if (!this.es || this.es.readyState === EventSource.CLOSED) {
-      this.retry = 1000;
-      this.connect();
-    }
+    for (const c of this.clients) if (!c.connected && !c.reconnecting) c.reconnect();
   }
 
   stop() {
-    this.stopped = true;
-    if (this.es) this.es.close();
+    for (const c of this.clients) c.end(true);
+    this.clients = [];
   }
 
-  async publish(payload) {
-    // Plain text body and no custom headers keeps this a CORS "simple request" (no preflight).
-    const res = await fetch(`${this.base}/${encodeURIComponent(this.topic)}`, {
-      method: 'POST',
-      body: payload,
+  async waitForAny() {
+    if (this.clients.some((c) => c.connected)) return;
+    this.kick();
+    await new Promise((resolve, reject) => {
+      const t = setTimeout(() => {
+        cleanup();
+        reject(new Error("can't reach the relay, check your internet connection"));
+      }, SEND_WAIT_MS);
+      const onConnect = () => {
+        cleanup();
+        resolve();
+      };
+      const cleanup = () => {
+        clearTimeout(t);
+        for (const c of this.clients) c.off('connect', onConnect);
+      };
+      for (const c of this.clients) c.on('connect', onConnect);
     });
-    if (!res.ok) {
-      const err = new Error(res.status === 429 ? 'Relay rate limit hit, try again in a few seconds' : `Relay error ${res.status}`);
-      err.status = res.status;
-      throw err;
-    }
+  }
+
+  /** Publish via every connected broker; succeeds if at least one confirms delivery. */
+  async publish(payload, { retain = false } = {}) {
+    await this.waitForAny();
+    const live = this.clients.filter((c) => c.connected);
+    const results = await Promise.allSettled(
+      live.map((c) => c.publishAsync(this.topic, payload, { qos: 1, retain })),
+    );
+    if (!results.some((r) => r.status === 'fulfilled')) throw new Error('relay did not confirm, try again');
   }
 }

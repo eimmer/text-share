@@ -6,7 +6,7 @@ async function mk(ua) {
   const ctx = await browser.createBrowserContext(); const p = await ctx.newPage();
   if (ua) await p.setUserAgent(ua);
   p.on('console', m => m.type()==='error' && errs.push(m.text())); p.on('pageerror', e => errs.push(e.message));
-  await p.evaluateOnNewDocument(() => localStorage.setItem('ts.relay', JSON.stringify('http://localhost:8080/relay')));
+  await p.evaluateOnNewDocument(() => localStorage.setItem('ts.brokers', JSON.stringify(['ws://localhost:8080/mqtt'])));
   return p;
 }
 const wait = (p, fn, arg) => p.waitForFunction(fn, { timeout: 8000 }, arg);
@@ -41,6 +41,13 @@ console.log('share target ok; phone shows:', await phone.$eval('#send-result', e
 // desktop reload catches up without duplicates
 await desk.reload(); await wait(desk, () => document.querySelectorAll('#history li').length > 0);
 console.log('desk history count after reload:', await desk.$$eval('#history li', l=>l.length));
-await desk.screenshot({ path: '/tmp/desk.png' }); await phone.setViewport({width:400,height:800}); await phone.screenshot({ path: '/tmp/phone.png' });
+// offline catch-up: computer closed while phone sends
+const dctx = desk.browserContext(); await desk.close();
+await phone.$eval('#input-text', e => e.value = 'sent while pc closed'); await phone.click('#btn-send');
+await wait(phone, () => document.querySelector('#send-result').textContent.startsWith('Sent'));
+const desk2 = await dctx.newPage(); await desk2.goto(B);
+await wait(desk2, () => document.querySelector('#history .text')?.textContent === 'sent while pc closed');
+console.log('offline catch-up ok; count', await desk2.$$eval('#history li', l=>l.length));
+const desk_ = desk2; await desk_.screenshot({ path: '/tmp/desk.png' }); await phone.setViewport({width:400,height:800}); await phone.screenshot({ path: '/tmp/phone.png' });
 console.log('errors:', errs);
 await browser.close();

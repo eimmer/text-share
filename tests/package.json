@@ -1,0 +1,13 @@
+{
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node core.test.mjs",
+    "e2e": "node server.mjs .. & sleep 2; node e2e.mjs; kill %1"
+  },
+  "devDependencies": {
+    "aedes": "^0.51.0",
+    "puppeteer-core": "^24.0.0",
+    "ws": "^8.18.0"
+  }
+}

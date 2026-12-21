@@ -1,5 +1,5 @@
 import { newPairingCode, isValidPairingCode, deriveSession, seal, open, Reassembler, randomId, MAX_AGE_MS } from './core.js';
-import { Relay, DEFAULT_RELAY } from './relay.js';
+import { Relay } from './relay.js';
 
 const $ = (id) => document.getElementById(id);
 const store = {
@@ -110,9 +110,9 @@ async function startSession(code) {
   session = await deriveSession(code);
   reassembler = new Reassembler();
   relay = new Relay({
-    base: store.get('relay') || DEFAULT_RELAY,
+    brokers: store.get('brokers'), // optional override, mainly for testing
     topic: session.topic,
-    since: store.get('since') || '12h',
+    clientId: 'ts' + session.topic.slice(2, 10) + '-' + deviceId,
     onPayload: handlePayload,
     onStatus: setStatus,
   });
@@ -127,8 +127,7 @@ function seen(id) {
   return false;
 }
 
-async function handlePayload(payload, relayId) {
-  store.set('since', relayId);
+async function handlePayload(payload) {
   const wire = reassembler.feed(payload);
   if (!wire) return;
   let msg;
@@ -170,7 +169,9 @@ async function handlePayload(payload, relayId) {
 async function send(text, kind = 'text') {
   if (!session) throw new Error('Not paired');
   const payloads = await seal(session, { text, kind, from: deviceId, name: store.get('name') });
-  for (const p of payloads) await relay.publish(p);
+  // Keep the latest message on the relay as well, so a device that was offline still gets it.
+  const retain = kind === 'text' && payloads.length === 1;
+  for (const p of payloads) await relay.publish(p, { retain });
 }
 
 // ---------- pairing ----------
@@ -184,7 +185,6 @@ function readHashCode() {
 
 async function pairWith(code, { announce }) {
   store.set('code', code);
-  store.del('since');
   store.set('seen', []);
   await startSession(code);
   enterMain();
@@ -205,7 +205,6 @@ async function showQr() {
   if (!code) {
     code = newPairingCode();
     store.set('code', code);
-    store.del('since');
     await startSession(code);
   }
   const qr = qrcode(0, 'M');
@@ -223,7 +222,6 @@ function enterMain() {
   show('main');
   renderHistory();
   $('input-name').value = store.get('name');
-  $('input-relay').value = store.get('relay') || '';
   $('input-autocopy').checked = !!store.get('autocopy');
   if (!isMobile && 'Notification' in window && Notification.permission === 'default') $('notify-hint').hidden = false;
 }
@@ -294,15 +292,6 @@ $('btn-paste').addEventListener('click', async () => {
 
 $('input-name').addEventListener('change', (e) => store.set('name', e.target.value.trim() || (isMobile ? 'Phone' : 'Computer')));
 $('input-autocopy').addEventListener('change', (e) => store.set('autocopy', e.target.checked));
-$('input-relay').addEventListener('change', async (e) => {
-  const v = e.target.value.trim();
-  if (v && !/^https:\/\//.test(v)) return toast('Relay must start with https://');
-  if (v) store.set('relay', v);
-  else store.del('relay');
-  store.del('since');
-  await startSession(store.get('code'));
-  toast('Relay updated. Set the same relay on your other devices.');
-});
 $('btn-clear').addEventListener('click', () => {
   saveHistory([]);
   renderHistory();
@@ -310,7 +299,7 @@ $('btn-clear').addEventListener('click', () => {
 $('btn-unpair').addEventListener('click', () => {
   if (relay) relay.stop();
   relay = session = null;
-  for (const k of ['code', 'since', 'seen', 'history']) store.del(k);
+  for (const k of ['code', 'seen', 'history']) store.del(k);
   $('status').hidden = true;
   show('setup');
 });

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#2563eb">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https:; img-src 'self' data:; style-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' wss:; img-src 'self' data:; style-src 'self'; script-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
   <title>Text Share</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon-192.png">
@@ -90,15 +90,13 @@
           <button id="btn-clear" type="button">Clear history</button>
           <button id="btn-unpair" type="button" class="danger">Unpair this device</button>
         </div>
-        <label for="input-relay">Relay server (advanced)</label>
-        <input id="input-relay" placeholder="https://ntfy.sh" spellcheck="false">
         <p class="muted small">Messages are encrypted on this device before they reach the relay. The relay only sees scrambled data.</p>
       </details>
     </section>
   </main>
 
   <div id="toast" class="toast" hidden></div>
-  <script src="qrcode.js"></script>
+  <script src="vendor/qrcode.js"></script>
   <script type="module" src="app.js"></script>
 </body>
 </html>
