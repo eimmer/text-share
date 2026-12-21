@@ -6,7 +6,7 @@ const enc = new TextEncoder();
 const dec = new TextDecoder();
 const subtle = globalThis.crypto.subtle;
 
-export const CHUNK_CHARS = 3500; // ntfy.sh caps message bodies at 4096 bytes
+export const CHUNK_CHARS = 3500; // small chunks stay under any public broker's message size limit
 export const MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
 export function b64url(bytes) {
