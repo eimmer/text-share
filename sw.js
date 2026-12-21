@@ -1,6 +1,6 @@
 // Service worker: offline app shell + receives text from Android's Share menu.
 // Shared text is handled entirely on the device; it is never sent to the web host.
-const VERSION = 'v3';
+const VERSION = 'v4';
 const SHELL = `textshare-shell-${VERSION}`;
 const SHARE_CACHE = 'textshare-share';
 const FILES = [

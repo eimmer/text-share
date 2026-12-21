@@ -161,15 +161,19 @@ const canNotify = () => 'Notification' in window && 'serviceWorker' in navigator
 
 async function showNotification(title, body) {
   if (!canNotify() || Notification.permission !== 'granted') return;
+  const opts = { body: body.slice(0, 300), icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', tag: 'textshare-' + Date.now() };
+  // Prefer the service worker: it works everywhere, including Android where `new Notification` throws.
+  // If there's no active worker (e.g. Firefox private windows), fall back to a page notification.
+  const reg = await Promise.race([navigator.serviceWorker.ready, new Promise((r) => setTimeout(() => r(null), 1500))]);
   try {
-    // Going through the service worker works everywhere, including Android where `new Notification` throws.
-    const reg = await navigator.serviceWorker.ready;
-    await reg.showNotification(title, {
-      body: body.slice(0, 300),
-      icon: 'icons/icon-192.png',
-      badge: 'icons/icon-192.png',
-      tag: 'textshare-' + Date.now(),
-    });
+    if (reg) return await reg.showNotification(title, opts);
+  } catch {}
+  try {
+    const n = new Notification(title, opts);
+    n.onclick = () => {
+      window.focus();
+      n.close();
+    };
   } catch {}
 }
 
@@ -183,6 +187,7 @@ function renderNotifyUi() {
     unsupported: 'Not supported in this browser',
   }[p];
   $('btn-notify-settings').hidden = p !== 'default';
+  $('btn-notify-test').hidden = p !== 'granted';
 }
 
 async function askNotify() {
@@ -267,6 +272,10 @@ $('btn-install').addEventListener('click', async () => {
 
 $('btn-notify').addEventListener('click', askNotify);
 $('btn-notify-settings').addEventListener('click', askNotify);
+$('btn-notify-test').addEventListener('click', () => {
+  toast('Test notification in 5 seconds. Switch to another app now.', 4000);
+  setTimeout(() => showNotification('Text Share test', 'If you can see this, notifications work.'), 5000);
+});
 
 $('btn-start-pair').addEventListener('click', showQr);
 $('btn-show-qr').addEventListener('click', showQr);

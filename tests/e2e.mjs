@@ -29,7 +29,7 @@ console.log('basic send ok; phone result:', await phone.$eval('#send-result', e=
 const big = 'lorem ipsum '.repeat(1500);
 await phone.$eval('#input-text', (e, v) => e.value = v, big); await phone.click('#btn-send');
 await wait(desk, v => document.querySelector('#history .text')?.textContent === v, big);
-console.log('long (chunked) send ok; notifications while unfocused:', await desk.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications()).map(n => n.title + ': ' + n.body.slice(0, 20))));
+await new Promise(r=>setTimeout(r,1000)); console.log('long (chunked) send ok; notifications while unfocused:', await desk.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications()).map(n => n.title + ': ' + n.body.slice(0, 20))));
 await desk.evaluate(() => { delete document.hasFocus; });
 // reverse direction
 await desk.type('#input-text', 'from pc'); await desk.click('#btn-send');
