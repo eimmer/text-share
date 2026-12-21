@@ -115,3 +115,4 @@ button:disabled { opacity: 0.6; }
   border-radius: 999px;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
 }
+.row.inline { align-items: center; margin-top: 0; }

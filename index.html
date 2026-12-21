@@ -62,7 +62,7 @@
         <button id="btn-install" class="primary">Install</button>
       </div>
       <div id="notify-hint" class="card hint" hidden>
-        <p>Get a notification when text arrives while this window is in the background.</p>
+        <p>Get a notification when text arrives while Text Share is in the background.</p>
         <button id="btn-notify">Turn on notifications</button>
       </div>
 
@@ -84,6 +84,8 @@
         <summary>Settings</summary>
         <label for="input-name">This device's name</label>
         <input id="input-name" maxlength="40">
+        <label>Notifications</label>
+        <div class="row inline"><span id="notify-state" class="muted"></span> <button type="button" id="btn-notify-settings">Turn on</button></div>
         <label class="check"><input type="checkbox" id="input-autocopy"> Copy incoming text to clipboard automatically</label>
         <div class="row">
           <button id="btn-show-qr" type="button">Pair another device</button>

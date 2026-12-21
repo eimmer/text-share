@@ -153,17 +153,42 @@ async function handlePayload(payload) {
   } else {
     toast('Text received');
   }
-  if (document.hidden && 'Notification' in window && Notification.permission === 'granted') {
-    const n = new Notification(`Text from ${msg.name || 'your phone'}`, {
-      body: msg.text.slice(0, 200),
+  if (!document.hidden && document.hasFocus()) return; // they're looking at it already
+  showNotification(`Text from ${msg.name || 'your other device'}`, msg.text);
+}
+
+const canNotify = () => 'Notification' in window && 'serviceWorker' in navigator;
+
+async function showNotification(title, body) {
+  if (!canNotify() || Notification.permission !== 'granted') return;
+  try {
+    // Going through the service worker works everywhere, including Android where `new Notification` throws.
+    const reg = await navigator.serviceWorker.ready;
+    await reg.showNotification(title, {
+      body: body.slice(0, 300),
       icon: 'icons/icon-192.png',
-      tag: 'textshare',
+      badge: 'icons/icon-192.png',
+      tag: 'textshare-' + Date.now(),
     });
-    n.onclick = () => {
-      window.focus();
-      n.close();
-    };
-  }
+  } catch {}
+}
+
+function renderNotifyUi() {
+  const p = canNotify() ? Notification.permission : 'unsupported';
+  $('notify-hint').hidden = p !== 'default';
+  $('notify-state').textContent = {
+    granted: 'On',
+    denied: 'Blocked. Allow notifications for this site in your browser settings.',
+    default: 'Off',
+    unsupported: 'Not supported in this browser',
+  }[p];
+  $('btn-notify-settings').hidden = p !== 'default';
+}
+
+async function askNotify() {
+  const p = await Notification.requestPermission();
+  renderNotifyUi();
+  if (p === 'granted') showNotification('Notifications are on', 'You will see incoming text here when Text Share is in the background.');
 }
 
 async function send(text, kind = 'text') {
@@ -223,7 +248,7 @@ function enterMain() {
   renderHistory();
   $('input-name').value = store.get('name');
   $('input-autocopy').checked = !!store.get('autocopy');
-  if (!isMobile && 'Notification' in window && Notification.permission === 'default') $('notify-hint').hidden = false;
+  renderNotifyUi();
 }
 
 let installEvent = null;
@@ -240,10 +265,8 @@ $('btn-install').addEventListener('click', async () => {
   }
 });
 
-$('btn-notify').addEventListener('click', async () => {
-  await Notification.requestPermission();
-  $('notify-hint').hidden = true;
-});
+$('btn-notify').addEventListener('click', askNotify);
+$('btn-notify-settings').addEventListener('click', askNotify);
 
 $('btn-start-pair').addEventListener('click', showQr);
 $('btn-show-qr').addEventListener('click', showQr);

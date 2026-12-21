@@ -40,6 +40,10 @@ It's a static site: put these files on any HTTPS host. Options:
 | `vendor/mqtt.esm.js` | [MQTT.js](https://github.com/mqttjs/MQTT.js) 5.18.0 browser build, MIT |
 | `tests/` | Unit tests and a two-browser end-to-end test against a local broker |
 
+## Notifications
+
+Turn them on with the banner or under Settings. When text arrives and Text Share isn't the window you're looking at (minimized, in a background tab, or the phone app in the background), you get a system notification. Tapping it brings the app forward. Notifications need the app to be running: a fully closed app can't receive anything until it's opened again.
+
 ## Limits
 
 - The receiving app must be open (a browser tab or the installed window is fine). Messages sent while it's closed are queued by the relay and arrive when you open it.

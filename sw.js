@@ -1,6 +1,6 @@
 // Service worker: offline app shell + receives text from Android's Share menu.
 // Shared text is handled entirely on the device; it is never sent to the web host.
-const VERSION = 'v2';
+const VERSION = 'v3';
 const SHELL = `textshare-shell-${VERSION}`;
 const SHARE_CACHE = 'textshare-share';
 const FILES = [
@@ -67,6 +67,19 @@ self.addEventListener('fetch', (e) => {
         const cache = await caches.open(SHELL);
         return (await cache.match(e.request, { ignoreSearch: true })) || (await cache.match('index.html'));
       }
+    })(),
+  );
+});
+
+// Tapping a notification brings the app to the front (or opens it).
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  e.waitUntil(
+    (async () => {
+      const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      const existing = all.find((c) => c.url.startsWith(self.registration.scope));
+      if (existing) return existing.focus();
+      return self.clients.openWindow(self.registration.scope);
     })(),
   );
 });
